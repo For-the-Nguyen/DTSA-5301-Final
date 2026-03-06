@@ -1,0 +1,113 @@
+---
+title: "New York City Shooting Incidents Report"
+output: pdf_document
+---
+
+```{r setup}
+library(lubridate)
+library(tidyverse)
+library(ggplot2)
+```
+
+
+## Introduction
+
+For this report, I will be working with the NYPD Shooting Incident data set (historic) sourced from data.cityofnewyork.us. This data set lists shooting incidents in New York City from 2006 to roughly 2024. It has a breakdown of each shooting incident, including location, time, and the demographics of suspect and victim. With this data set, I hope to answer the question of how the number of shootings in each of New York City's boroughs changes with time, both in terms of throughout the years, and also which seasons and months have more shootings. 
+
+
+## Importing and Tidying Data
+
+To start with, I imported the data set by reading in the CSV from the url.
+
+
+```{r import}
+NYPD_shootings <- read_csv("https://data.cityofnewyork.us/api/views/833y-fsy8/rows.csv")
+```
+
+
+Afterwards, I tidied the data by using the lubridate mdy function on the OCCUR_DATE column so I can better group the data by date.
+
+
+```{r tidy}
+NYPD_shootings$OCCUR_DATE <- lubridate::mdy(NYPD_shootings$OCCUR_DATE, tz = "EST")
+```
+
+
+## Visualization 1: Shootings in New York City by Year
+
+For the first visualization, I wanted to visualize the number of shootings in each borough for each year within the data set. With this, we could identify trends and begin analysis. To do this, I added a column YEAR to the imported data by pulling the year from the OCCUR_DATE column of each incident. I then created a tibble containing columns for the borough, year, and number of incidents summed up for that year. This will be used to plot the visualization.
+
+
+```{r year}
+NYPD_shootings <- add_column(NYPD_shootings, tibble(YEAR = lubridate::year(NYPD_shootings$OCCUR_DATE)))
+NYPD_shootings_yearly <- tibble(BORO = NYPD_shootings$BORO, YEAR = NYPD_shootings$YEAR)
+NYPD_shootings_yearly <- NYPD_shootings_yearly %>% count(BORO, YEAR) %>% rename(INCIDENTS = n)
+
+```
+
+
+With that done, I plotted the visualization. The x-axis will be the year, the y-axis will be the number of incidents in that year, and each borough will be represented by a different color.
+
+
+```{r year visualization}
+ggplot(NYPD_shootings_yearly, aes(x=YEAR, y = INCIDENTS, color = BORO)) + geom_line(linewidth = 1)
+```
+
+
+From this visualization we can see that the Bronx and Brooklyn boroughs tend to have the most shootings, while Staten Island has the least shootings. More in depth analysis will be provided in the analysis and conclusion section.
+
+
+## Visualization 2: New York City Shootings By Month
+
+For the second visualization, I wanted to visualize the number of shootings in each borough for each month. With this, we could identify trends in terms of when shootings happen within any given year and begin analysis. To do this, I added a column MONTH to the imported data by pulling the month from the OCCUR_DATE column of each incident. I then created a tibble containing columns for the borough, month, and number of incidents summed up for each month. This will be used to plot the visualization.
+
+
+```{r month}
+NYPD_shootings <- add_column(NYPD_shootings, tibble(MONTH = lubridate::month(NYPD_shootings$OCCUR_DATE)))
+NYPD_shootings_month <- tibble(BORO = NYPD_shootings$BORO, MONTH = NYPD_shootings$MONTH)
+NYPD_shootings_month <- NYPD_shootings_month %>% count(BORO, MONTH) %>% rename(INCIDENTS = n)
+
+```
+
+
+With that done, I plotted the visualization. The x-axis will be the month, the y-axis will be the number of incidents that happen in that month, and each borough will be represented by a different color.
+
+
+
+```{r month visualization}
+ggplot(NYPD_shootings_month, aes(x=MONTH, y = INCIDENTS, color = BORO)) + 
+geom_line(linewidth = 1) + scale_x_continuous(breaks=c(1,2,3,4,5,6,7,8,9,10,11,12))
+```
+
+
+From this visualization we can see that hotter summer months tend to have the most shootings, while colder winter months have the least shootings. More in depth analysis will be provided in the analysis and conclusion section.
+
+
+## Model 1: Modeling New York City Shootings By Month
+
+To better show the trends of NYC shootings per month, I added a model. For this model, I used a polynomial line of best fit to show the relationship between month and number of shootings in each borough. The lineis a dashed line for better visual distinction. 
+
+
+```{r month model}
+ggplot(NYPD_shootings_month, aes(x=MONTH, y = INCIDENTS, color = BORO)) + 
+geom_line(linewidth = 1) + scale_x_continuous(breaks=c(1,2,3,4,5,6,7,8,9,10,11,12)) + 
+geom_smooth(method = "lm", formula = y ~ x + poly(x,3), linetype = "dashed")
+```
+
+
+From this model, we can see that the shape of the line of best fit for each borough is roughly similar, peaking between months 7-9 (July through September). This indicates that there is a correlation between the month and the number of shootings in that month.
+
+
+## Analysis, Conclusion, and Bias
+
+In conclusion, there are some important trends from the data. In terms of years, we can see in the data that shooting incidents decline in number starting around the years 2012-2013. This roughly aligns with a reduction in stop-and-frisk carried out by the NYPD, especially after this policy was ruled unconstitutional in a Federal Court in 2013. Afterwards, the NYPD transitioned towards a community policing approach, which likely explains the low number of shootings from around 2014-2019. However, the year 2020 sees a massive increase in the number of shootings in New York City. This is likely due to the impact of Covid 19. Specifically, Covid 19 and the shutdowns it caused created social unrest resulting in higher crime. In addition, the Covid 19 lockdowns created disruption and delays within the justice system as courts had to close due to Covid measures. As society began to adapt to and recover from Covid, we see the number of shootings go down again. 
+
+
+In terms of seasonal and monthly data, we see that summer months, especially July through September, tend to have the highest number of shootings in a year in New York City. One potential explanation is that higher temperatures can cause increased aggression and shorter tempers, which results in an increase in violent crimes like shootings. Another potential explanation is that school is out and people tend to host more large parties and similar social gatherings during the summer. Large gatherings of people increase the chance of friction and interpersonal violence, especially if alcohol is involved.
+
+In terms of bias, there are a few potential sources of bias in the data set. One is location bias. Certain types of areas have higher crime rates than other types of areas, and the prevalence of these areas within certain boroughs will have an effect on the data. For example, a lot of shootings happen in private residences, so a denser area of residences like apartment blocks will likely have a higher number of shooting than less dense residences like single family homes. So a borough with more apartments as opposed to single family homes could see that reflected in higher number of shootings. Another potential source of bias is poverty. This data set does not take economic data into account, but it is important because higher rates of poverty tend to cause higher rates of crime, which increases the potential for shootings.
+
+
+
+
+
